@@ -378,3 +378,186 @@ and then root-node gets cnt, shift etc
 
 [5:30]  
 and you no longer need the throws after persistent!, it’s the same as if you called persistent! and then immediately called transient again
+
+--------------------
+
+selfsame [5:47 PM] 
+https://github.com/selfsame/soa
+GitHub
+selfsame/soa
+soa - clojure Structure of Arrays data type
+ 
+
+[5:47]  
+give it a look over when you get a chance
+
+bbloom [7:27 PM] 
+is the example supposed to have that outer [] on it?
+
+selfsame [7:28 PM] 
+ah nope
+
+bbloom [7:29 PM] 
+i’m confused about the reduce in the gupdate - why is that necessary?
+
+selfsame [7:32 PM] 
+yeah so that's iterating the [k v] of the updated record to update the Graph record vecs
+
+bbloom [7:32 PM] 
+ah i see - if you update a node, you might add stuff to the whole graph gotcha
+
+[7:32]  
+hmm interesting
+
+selfsame [7:32 PM] 
+were you thinking more of a `(gupdate o id k f)` where the key is specified?
+
+bbloom [7:33 PM] 
+i wasn’t thinking that, but now i am :wink:
+
+selfsame [7:33 PM] 
+also not sure what do do about changed record signatures, if you assoc or dissoc a key
+
+bbloom [7:34 PM] 
+well you can’t dissoc a basis key from a record
+
+[7:34]  
+so i’d just follow that same simple design
+
+[7:34]  
+but additionally assoc’d keys are ok
+
+selfsame [7:35 PM] 
+and that would populate a new key vec to the graph
+
+bbloom [7:35 PM] 
+i guess so
+
+[7:35]  
+this stuff is tricky b/c graphs have to have both a graph object and the node id/object
+
+[7:35]  
+it’s a shame that you can’t just reuse update-in or assoc-in
+
+selfsame [7:36 PM] 
+yeah i tried to make the graph associative and update-in wasn't working
+
+[7:36]  
+but maybe that was on my side
+
+bbloom [7:36 PM] 
+those functions take paths as data vectors, but they are not really general enough for things besides maps/vecs, you kinda want something like (defn update-in [x place f & args] …) where “place” is something smarter than just a vector of keys
+
+[7:36]  
+but that’s a whole other complex road to go down
+
+selfsame [7:37 PM] 
+so re: earlier about transients
+
+[7:38]  
+does `(transient foo-graph)` and then have a `gupdate!` variant sound reasonable?
+
+bbloom [7:38 PM] 
+i think so
+
+[7:40]  
+hm, interesting too that the gget operation may return a bunch of nil keys for each element
+
+[7:41]  
+i wonder if maybe you need a sentinel value for missing keys
+
+[7:41]  
+i may just shadow the core names for get, assoc, dissoc, btw, then from the outside can use them g/assoc etc
+
+[7:42]  
+so assuming like (defrecord Point [x y]) and then did:
+
+[7:43]  
+wait a lick
+
+[7:43]  
+how is that new syntax working?
+
+[7:43]  
+i think that’s only working b/c it’s cljs
+
+[7:44]  
+in clj new needs to take a class name syntactically
+
+selfsame [7:44 PM] 
+haha dang
+
+bbloom [7:44 PM] 
+might be better to give the construction function a prototype object
+
+[7:44]  
+like assuming (defrecord Point [x y])
+
+[7:44]  
+you could do:
+
+selfsame [7:44 PM] 
+ok yeah, and it could uses those values as the defaults
+
+bbloom [7:44 PM] 
+(graph 5 (Point. nil nil))
+
+[7:44]  
+or (graph 5 (Point. 0 0))
+
+[7:44]  
+yeah
+
+[7:45]  
+also the record type is probably not even strictly necessary - could also take any old map as a prototype
+
+[7:45]  
+and {} by default
+
+[7:46]  
+similarly, probably can get away w/o the size constructor if the graph supported conj
+
+[7:47]  
+(-> (g/make) (conj {:x 1 :y 2}) (g/assoc 0 :z 3) (g/update 0 :x dec)) => #graph [{:x 0 :y 2 :z 3}]
+
+[7:48]  
+or #soa
+
+[7:48]  
+or, if you did the derecord:
+
+[7:49]  
+(-> (g/make (Point. 0 0)) (conj {:y 1})) => #soa [#Point{:x 0 :y 1}]
+
+[7:49]  
+assuming the conj does a merge with the default
+
+selfsame [7:50 PM] 
+hmm
+
+[7:51]  
+yeah with a template you could use maps
+
+bbloom [7:52 PM] 
+even without a template i think you could use maps - you just extend it when you do a g/assoc
+
+selfsame [7:52 PM] 
+but the type of the graph `rec` is the type of the `gget`
+
+[7:52]  
+maybe that's not really important though
+
+bbloom [7:52 PM] 
+yeah, instead of type + map of vecs, you’d have a prototype + map of vecs
+
+[7:53]  
+you can even use the prototype to create the map of vecs
+
+[7:53]  
+assuming you don’t have type hints on the fields
+
+[7:54]  
+which i guess you never really do in cljs
+
+selfsame [7:56 PM] 
+yeah `graph` just transforms the template into the map of vecs
